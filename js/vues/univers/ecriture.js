@@ -8,7 +8,11 @@ import { decorerLiens } from '../../ui/liens.js';
 import { dessin } from '../../ui/icones.js';
 import { message } from '../../ui/message.js';
 import { ouvrirUnivers } from './commun.js';
-import { brancherLiens } from './fiches.js';
+import { brancherLiens, ouvrirVersions, dateVersion } from './fiches.js';
+import { mettreALaCorbeille } from '../../modele/corbeille.js';
+import { lireReglages } from '../../modele/reglages.js';
+import { etatNoeud, memeEtat, versionsNoeud, garderVersionNoeud } from '../../modele/versions.js';
+import { htmlMenu, brancherMenu } from '../../ui/menu.js';
 import { lienLecture } from './lecture.js';
 
 export const lienEcriture = (u, tome, n) =>
@@ -83,6 +87,7 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
           <select class="etat ${noeud.etat}" aria-label="État">${Object.entries(ETATS).map(([k, libelle]) =>
             `<option value="${k}"${k === noeud.etat ? ' selected' : ''}>${libelle}</option>`).join('')}</select>
           <span class="etat-enregistrement" aria-live="polite"></span>
+          ${htmlMenu([['versions', 'horloge', 'Versions'], 'trait', ['corbeille', 'poubelle', 'Mettre à la corbeille', 'danger']])}
         </div>
         <div class="zone-texte"></div>
         <div class="compteur" aria-live="off"></div>
@@ -120,7 +125,7 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
     $('.etat-enregistrement').textContent = 'Enregistré';
     minuterie = setTimeout(() => { $('.etat-enregistrement').textContent = ''; }, 2000);
   };
-  const enregistrerTexte = () => signaler(stockage.put('textes', texte));
+  const enregistrerTexte = () => { texte.modifieLe = Date.now(); return signaler(stockage.put('textes', texte)); };
   const enregistrerNoeud = () => signaler(stockage.put('noeudsManuscrit', noeud));
 
   const titre = $('.titre-ecriture');
@@ -207,6 +212,68 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
     quitter();
     ecouteurs.forEach(([type, f]) => document.removeEventListener(type, f));
   }, { once: true });
+
+  // Versions : en quittant la page (ou l'appli) et toutes les 10 minutes, l'état précédent est gardé s'il a changé.
+  const { versionsMax } = await lireReglages(stockage);
+  let depart = etatNoeud(noeud, texte);
+  let dateDepart = texte.modifieLe ?? noeud.creeLe ?? Date.now();
+  const garderSiChange = async () => {
+    const maintenant = etatNoeud(noeud, texte);
+    if (memeEtat(depart, maintenant)) return;
+    const [etatGarde, dateGardee] = [depart, dateDepart];
+    [depart, dateDepart] = [maintenant, Date.now()];
+    await garderVersionNoeud(stockage, noeud, etatGarde, dateGardee, versionsMax);
+  };
+  const siCachee = () => { if (document.visibilityState === 'hidden') garderSiChange(); };
+  const minuterieVersions = setInterval(garderSiChange, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', siCachee);
+  addEventListener('hashchange', () => {
+    clearInterval(minuterieVersions);
+    document.removeEventListener('visibilitychange', siCachee);
+    garderSiChange();
+  }, { once: true });
+  const reafficher = () => dispatchEvent(new HashChangeEvent('hashchange'));
+  const nomCourt = titreNoeud(ligne);
+
+  // Menu « trois points » : versions, corbeille.
+  brancherMenu($('.tete-ecriture .ancre-menu'), async action => {
+    if (action === 'versions') {
+      const motsDe = e => compterMots(e.html);
+      ouvrirVersions(page, {
+        titre: nomCourt, actuel: etatNoeud(noeud, texte), versions: await versionsNoeud(stockage, noeud.id),
+        info: (v, prec) => {
+          const n = motsDe(v.etat);
+          const ecart = prec && n - motsDe(prec.etat);
+          return `${v.date ? '' : 'en cours · '}${nombre(n)} mot${n > 1 ? 's' : ''}${v.date
+            ? (prec ? ` (${ecart > 0 ? '+' : ecart < 0 ? '−' : '±'}${nombre(Math.abs(ecart))})` : ' (première version)') : ''}`;
+        },
+        detail: e => `${nombre(motsDe(e))} mot${motsDe(e) > 1 ? 's' : ''}`,
+        nom: e => e.titre || nomCourt, texte: e => e.html,
+        vide: 'Aucune ancienne version pour l’instant : une version est gardée quand vous quittez la page après avoir écrit, et toutes les 10 minutes d’écriture.',
+      }, async (etat, date) => {
+        // Revenir à une version : l'état actuel est d'abord gardé, rien n'est perdu.
+        const actuel = etatNoeud(noeud, texte);
+        const appliquer = async e => {
+          noeud.titre = e.titre;
+          Object.assign(texte, { html: e.html, notes: e.notes, modifieLe: Date.now() });
+          depart = etatNoeud(noeud, texte);
+          await stockage.lot([['put', 'noeudsManuscrit', noeud], ['put', 'textes', texte]]);
+          reafficher();
+        };
+        await garderVersionNoeud(stockage, noeud, actuel, texte.modifieLe ?? Date.now(), versionsMax);
+        await appliquer(etat);
+        message(`Version rétablie : ${dateVersion(date).toLowerCase()}`, () => appliquer(actuel));
+      });
+    }
+    if (action === 'corbeille') {
+      await mettreALaCorbeille(stockage, 'noeud', noeud);
+      location.hash = urlTome;
+      message(`« ${nomCourt} » mis${noeud.sorte === 'chapitre' ? '' : 'e'} à la corbeille`, async () => {
+        await stockage.put('noeudsManuscrit', noeud);
+        location.hash = lienEcriture(u, tome, noeud);
+      });
+    }
+  });
 
   // Téléphone : le plan est un panneau qu'on ouvre et ferme.
   const ouvrir = $('.ouvrir-plan');

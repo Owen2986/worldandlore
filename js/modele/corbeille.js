@@ -33,9 +33,11 @@ export async function supprimerDefinitivement(stockage, sorte, objet) {
     for (const v of await stockage.query('versions', 'ficheId', objet.id)) ops.push(['delete', 'versions', v.id]);
   }
   if (sorte === 'tome') ops.push(...await contenuTome(stockage, objet));
-  if (sorte === 'noeud') // l'élément, ce qu'il contient et leurs textes
-    for (const n of [objet, ...descendants(objet, await noeudsTome(stockage, objet.tomeId))])
+  if (sorte === 'noeud') // l'élément, ce qu'il contient, leurs textes et leurs versions
+    for (const n of [objet, ...descendants(objet, await noeudsTome(stockage, objet.tomeId))]) {
       ops.push(['delete', 'noeudsManuscrit', n.id], ['delete', 'textes', n.id]);
+      for (const v of await stockage.query('versions', 'noeudId', n.id)) ops.push(['delete', 'versions', v.id]);
+    }
   await stockage.lot(ops);
 }
 

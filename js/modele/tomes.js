@@ -47,7 +47,9 @@ export async function dupliquerTome(stockage, tome) {
 // Ce qui n'appartient qu'au tome, à effacer avec lui pour de bon.
 export async function contenuTome(stockage, tome) {
   const ops = tome.couvertureId ? [['delete', 'images', tome.couvertureId]] : [];
-  for (const n of await stockage.query('noeudsManuscrit', 'tomeId', tome.id))
+  for (const n of await stockage.query('noeudsManuscrit', 'tomeId', tome.id)) {
     ops.push(['delete', 'noeudsManuscrit', n.id], ['delete', 'textes', n.id]);
+    for (const v of await stockage.query('versions', 'noeudId', n.id)) ops.push(['delete', 'versions', v.id]);
+  }
   return ops;
 }

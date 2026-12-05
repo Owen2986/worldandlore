@@ -617,6 +617,7 @@ input.cache:focus-visible + .garde { outline: 2px solid var(--accent); outline-o
 input.titre-ecriture { flex: 1; min-width: 0; width: auto; margin: 0; padding-left: 0; border-color: transparent; background: none; font: 500 1.75rem/1.3 var(--police-titre); }
 input.titre-ecriture:hover { border-color: var(--bordure); }
 .tete-ecriture select { flex: none; width: auto; margin: 0; }
+.tete-ecriture .ancre-menu { margin-left: auto; } /* trois points toujours au bout de la ligne, à droite */
 .ecriture .zone-texte .texte-riche { min-height: 20rem; font-size: 1.1rem; line-height: 1.7; }
 .suivants { display: flex; justify-content: space-between; gap: var(--espace-3); margin-top: var(--espace-4); }
 .suivants a { display: flex; flex-direction: column; max-width: 48%; padding: var(--espace-2) var(--espace-3); border: 1px solid var(--bordure); border-radius: var(--rayon); color: inherit; text-decoration: none; }
@@ -646,7 +647,7 @@ input.titre-ecriture:hover { border-color: var(--bordure); }
 .barre-texte .plein-ecran { margin-left: auto; }
 
 /* Mode sans distraction : titre et texte seuls ; barre et compteur en bougeant la souris ou en touchant le haut */
-.sans-distraction :is(.entete, .fil, .barre-univers, .plan-leger, .voile, .ouvrir-plan, .numero-chapitre, .tete-ecriture select, .etat-enregistrement, .secrets, .suivants) { display: none; }
+.sans-distraction :is(.entete, .fil, .barre-univers, .plan-leger, .voile, .ouvrir-plan, .numero-chapitre, .tete-ecriture select, .tete-ecriture .ancre-menu, .etat-enregistrement, .secrets, .suivants) { display: none; }
 .sans-distraction .ecriture { display: block; max-width: 42rem; margin: 0 auto; padding-top: var(--espace-5); }
 .sans-distraction .ecriture .zone-texte .texte-riche { min-height: 70vh; font-size: 1.2rem; }
 .sans-distraction .texte-riche:focus-visible { outline: none; } /* une page blanche, sans cadre */

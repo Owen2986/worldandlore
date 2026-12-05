@@ -601,7 +601,12 @@ export async function vueFiche(page, { id, ficheId }, { stockage }) {
       location.hash = lienFiche(u, copie);
       message(`Copie de « ${nom} » créée`);
     }
-    if (action === 'versions') ouvrirVersions(page, stockage, fiche, async (etat, date) => {
+    if (action === 'versions') ouvrirVersions(page, {
+      titre: nom, actuel: etatFiche(fiche), versions: await versionsFiche(stockage, fiche.id),
+      info: (v, prec) => !v.date ? 'en cours' : prec ? differences(prec.etat, v.etat) || 'rien' : 'première version',
+      nom: e => e.nom, texte: e => e.texte,
+      vide: 'Aucune ancienne version pour l’instant : une version est gardée chaque fois que vous quittez la fiche après l’avoir modifiée.',
+    }, async (etat, date) => {
       // Revenir à une version : l'état actuel est d'abord gardé, rien n'est perdu.
       const actuel = etatFiche(fiche);
       await garderVersion(stockage, fiche, actuel, fiche.modifieLe ?? Date.now(), versionsMax);
@@ -631,7 +636,7 @@ export async function vueFiche(page, { id, ficheId }, { stockage }) {
 }
 
 // « Aujourd'hui, 21 h 40 », « Hier, 21 h 40 » ou « 15 nov., 18 h 05 ».
-function dateVersion(date) {
+export function dateVersion(date) {
   const d = new Date(date);
   const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
   const jours = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5);
@@ -640,14 +645,11 @@ function dateVersion(date) {
   return `${jour}, ${heure}`;
 }
 
-// Fenêtre « Versions » : dates à gauche, aperçu à droite ; `revenir(etat, date)` rétablit la version choisie.
-async function ouvrirVersions(page, stockage, fiche, revenir) {
-  const versions = await versionsFiche(stockage, fiche.id);
-  const actuel = etatFiche(fiche);
-  // Chaque entrée dit ce qui a changé par rapport à la version précédente (plus ancienne).
-  const entrees = [{ etat: actuel, date: null }, ...versions].map((v, i, tout) => ({
-    ...v, changes: tout[i + 1] ? differences(tout[i + 1].etat, v.etat) || 'rien' : 'première version',
-  }));
+// Fenêtre « Versions » (fiches, chapitres, scènes) : dates à gauche, aperçu à droite.
+// `info(v, precedente)` = petit texte sous chaque date, `detail(etat)` = complément de la ligne d'aperçu,
+// `nom(etat)` et `texte(etat)` = ce que montre l'aperçu ; `revenir(etat, date)` rétablit la version choisie.
+export function ouvrirVersions(page, { titre, actuel, versions, info, nom, texte, vide, detail = () => '' }, revenir) {
+  const entrees = [{ etat: actuel, date: null }, ...versions].map((v, i, tout) => ({ ...v, info: info(v, tout[i + 1]) }));
   const dialogue = document.createElement('dialog');
   dialogue.className = 'carte versions';
   dialogue.innerHTML = `<header><h2></h2><button type="button" data-action="fermer">Fermer</button></header>
@@ -656,28 +658,28 @@ async function ouvrirVersions(page, stockage, fiche, revenir) {
       <div class="apercu-version"><p class="vide"></p><p class="note-version"></p><h3 class="nom-version"></h3><div class="texte-version"></div></div>
     </div>
     <footer class="actions"><button type="button" class="principal" data-action="revenir">Revenir à cette version</button></footer>`;
-  dialogue.querySelector('h2').textContent = `Versions de « ${fiche.nom || 'Sans nom'} »`; // espaces insécables
+  dialogue.querySelector('h2').textContent = `Versions de « ${titre} »`; // espaces insécables
   const ul = dialogue.querySelector('ul');
   entrees.forEach((v, i) => {
     const li = document.createElement('li');
     li.innerHTML = `<button type="button" data-i="${i}"><span></span><small></small></button>`;
     li.querySelector('span').textContent = v.date ? dateVersion(v.date) : 'Version actuelle';
-    li.querySelector('small').textContent = v.date ? v.changes : 'en cours';
+    li.querySelector('small').textContent = v.info;
     ul.append(li);
   });
   dialogue.querySelector('footer').hidden = !versions.length;
-  if (!versions.length) dialogue.querySelector('.apercu-version .vide').textContent
-    = 'Aucune ancienne version pour l’instant : une version est gardée chaque fois que vous quittez la fiche après l’avoir modifiée.';
+  if (!versions.length) dialogue.querySelector('.apercu-version .vide').textContent = vide;
 
   let choisie;
   const montrer = i => {
     choisie = entrees[i];
     ul.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.i === String(i)));
-    dialogue.querySelector('.note-version').textContent = choisie.date
-      ? `Aperçu en lecture seule · ${dateVersion(choisie.date)}` : 'Version actuelle, telle qu’elle est en ce moment';
-    dialogue.querySelector('.nom-version').textContent = choisie.etat.nom || 'Sans nom';
+    dialogue.querySelector('.note-version').textContent = [choisie.date
+      ? `Aperçu en lecture seule · ${dateVersion(choisie.date)}` : 'Version actuelle, telle qu’elle est en ce moment', detail(choisie.etat)]
+      .filter(Boolean).join(' · ');
+    dialogue.querySelector('.nom-version').textContent = nom(choisie.etat) || 'Sans titre';
     // Aperçu en lecture seule : les liens [[Nom]] sont montrés comme du texte.
-    dialogue.querySelector('.texte-version').innerHTML = nettoyer(choisie.etat.texte).replace(/\[\[(.*?)\]\]/g, '$1');
+    dialogue.querySelector('.texte-version').innerHTML = nettoyer(texte(choisie.etat)).replace(/\[\[(.*?)\]\]/g, '$1');
     dialogue.querySelector('[data-action="revenir"]').disabled = !choisie.date;
   };
   montrer(versions.length ? 1 : 0);

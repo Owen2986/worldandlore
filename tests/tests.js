@@ -7,7 +7,7 @@ import { cle, indexNoms, renommerLiens, suggestions, citeeDans } from '../js/mod
 import { decorerLiens } from '../js/ui/liens.js';
 import { parentesPossibles, dupliquerFiche, TRIS } from '../js/modele/fiches.js';
 import { contenuCorbeille, mettreALaCorbeille, restaurer, supprimerDefinitivement, viderCorbeille } from '../js/modele/corbeille.js';
-import { etatFiche, differences, versionsFiche, garderVersion } from '../js/modele/versions.js';
+import { etatFiche, differences, versionsFiche, garderVersion, etatNoeud, versionsNoeud, garderVersionNoeud } from '../js/modele/versions.js';
 import { creerExempleSiBesoin } from '../js/modele/exemple.js';
 import { chercher, texteBrut, extrait } from '../js/modele/recherche.js';
 import { nouveauNoeud, lignesPlan, titreNoeud, motsPlan, ciblesPossibles, echanger, ecrivables, aOuvrir, renommerManuscrit } from '../js/modele/plan.js';
@@ -510,6 +510,20 @@ test('tome d’exemple : ses scènes ont un texte qui cite les fiches', async ()
   const textes = await s.tous('textes');
   egal(textes.length, 4);
   if (!textes.some(t => t.html.includes('[[La Lanterne Noire]]'))) throw new Error('lien attendu');
+  s.fermer();
+});
+
+test('versions des chapitres et scènes : gardées, limitées, effacées avec l’élément', async () => {
+  const s = await creerStockage(NOM);
+  const tome = nouveauTome('u1', { titre: 'T' });
+  const sc = { ...nouveauNoeud(tome, 'scene'), titre: 'Quai' };
+  await s.lot([['put', 'tomes', tome], ['put', 'noeudsManuscrit', sc], ['put', 'textes', { noeudId: sc.id, html: '<p>un</p>' }]]);
+  for (let i = 1; i <= 4; i++) await garderVersionNoeud(s, sc, etatNoeud(sc, { html: `<p>v${i}</p>` }), i, 3);
+  const v = await versionsNoeud(s, sc.id);
+  egal(v.map(x => x.etat.html), ['<p>v4</p>', '<p>v3</p>', '<p>v2</p>']); // 3 au plus, la plus récente d'abord
+  egal([v[0].universId, v[0].etat.titre, (await versionsFiche(s, sc.id)).length], ['u1', 'Quai', 0]);
+  await supprimerDefinitivement(s, 'noeud', sc);
+  egal((await s.tous('versions')).length, 0);
   s.fermer();
 });
 

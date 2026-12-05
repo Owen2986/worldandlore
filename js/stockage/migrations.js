@@ -37,4 +37,6 @@ export const MIGRATIONS = [
     s.createIndex('ficheId', 'ficheId');
     s.createIndex('universId', 'universId');
   },
+  // 4 : versions des chapitres et des scènes, rangées dans le même store.
+  (db, tx) => { tx.objectStore('versions').createIndex('noeudId', 'noeudId'); },
 ];
