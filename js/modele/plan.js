@@ -1,7 +1,9 @@
 // Plan d'un tome : parties, chapitres et scènes (store noeudsManuscrit), rangés librement.
 import { nouvelId } from './univers.js';
 import { compterMots } from './statistiques.js';
-import { renommerDans } from './liens.js';
+import { renommerDans, indexNoms, cle, LIEN } from './liens.js';
+import { texteBrut, extrait } from './recherche.js';
+import { TRIS_TOMES } from './tomes.js';
 
 export const ETATS = { 'a-ecrire': 'À écrire', brouillon: 'Brouillon', 'a-relire': 'À relire', termine: 'Terminé' };
 export const SORTES_PLAN = { partie: 'Partie', chapitre: 'Chapitre', scene: 'Scène' };
@@ -106,4 +108,27 @@ export async function renommerManuscrit(stockage, universId, ancien, nouveau) {
   }
   if (ops.length) await stockage.lot(ops);
   return ops.length;
+}
+
+// « Apparaît dans » : chapitres et scènes de l'univers qui citent la fiche `cible` par un lien [[ ]] (texte ou notes).
+// Dans l'ordre des tomes puis de lecture : [{ tome, ligne, chemin: [titres courts], mot, extrait, notes }].
+export async function apparaitDans(stockage, universId, cible, fiches) {
+  const index = indexNoms(fiches);
+  const vise = html => [...(html ?? '').matchAll(LIEN)].map(m => m[1].trim()).find(n => index.get(cle(n)) === cible);
+  const court = l => l.noeud.sorte === 'chapitre' ? `Chapitre ${l.numero}` : titreNoeud(l);
+  const tomes = (await stockage.query('tomes', 'universId', universId)).filter(t => !t.corbeille).sort(TRIS_TOMES.ordre[1]);
+  const resultats = [];
+  for (const tome of tomes) {
+    const lignes = lignesPlan(await noeudsTome(stockage, tome.id));
+    for (const ligne of lignes) {
+      const t = await stockage.get('textes', ligne.noeud.id);
+      const mot = vise(t?.html), notes = !!vise(t?.notes);
+      if (!mot && !notes) continue;
+      const chemin = [];
+      for (let p = ligne; p; p = lignes.find(l => l.noeud.id === p.noeud.parentId)) chemin.unshift(court(p));
+      resultats.push({ tome, ligne, chemin, mot, notes,
+        extrait: mot ? extrait(texteBrut(t.html.replace(/<(h[23])\b[^>]*>.*?<\/\1>/gs, ' ')), mot, 40, 100) : null });
+    }
+  }
+  return resultats;
 }

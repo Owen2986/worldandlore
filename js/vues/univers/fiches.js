@@ -11,7 +11,7 @@ import { htmlMenu, brancherMenu } from '../../ui/menu.js';
 import { editeur, depuisTexteBrut, nettoyer } from '../../ui/texte-riche.js';
 import { cle, indexNoms, renommerLiens, suggestions, citeeDans } from '../../modele/liens.js';
 import { decorerLiens, bulleLiens, suggestionsLiens, suggestionsChamp } from '../../ui/liens.js';
-import { renommerManuscrit } from '../../modele/plan.js';
+import { renommerManuscrit, apparaitDans } from '../../modele/plan.js';
 import { ouvrirUnivers } from './commun.js';
 import { exporter } from './export.js';
 import { surligne } from './recherche.js';
@@ -267,6 +267,8 @@ export async function vueFiche(page, { id, ficheId }, { stockage }) {
           <button type="submit">Ajouter</button></form>
         <section class="citee" hidden><h3>Citée dans <small></small></h3><ul class="resultats"></ul>
           <button type="button" data-action="toutes-citations" hidden></button></section>
+        <section class="citee apparait" hidden><h3>Apparaît dans <small></small></h3><ul class="resultats"></ul>
+          <button type="button" data-action="toutes-apparitions" hidden></button></section>
       </aside>
     </div>`;
   page.append(article);
@@ -533,10 +535,43 @@ export async function vueFiche(page, { id, ficheId }, { stockage }) {
     plus.textContent = `Voir les ${citations.length - 10} autres`;
   }
 
+  // « Apparaît dans » : chapitres et scènes du manuscrit qui citent la fiche (10 d'abord, puis « Voir les N autres »).
+  apparaitDans(stockage, u.id, fiche, liste).then(apparitions => {
+    if (!apparitions.length) return;
+    const sec = $('.apparait');
+    sec.hidden = false;
+    const nb = s => apparitions.filter(a => (a.ligne.noeud.sorte === 'chapitre') === (s === 'chapitre')).length;
+    sec.querySelector('h3 small').textContent = '· ' + [['chapitre', 'chapitres'], ['scène', 'scènes']]
+      .map(([un, plusieurs]) => [nb(un), un, plusieurs]).filter(([n]) => n).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`).join(', ');
+    sec.querySelector('ul').append(...apparitions.map((a, i) => {
+      const li = document.createElement('li');
+      li.className = 'resultat';
+      li.hidden = i >= 10;
+      li.style.setProperty('--couleur-type', 'var(--texte-doux)');
+      li.innerHTML = `<span class="vignette-fiche">${iconeSvg('book-cover')}</span><div><a></a></div>`;
+      const lien = li.querySelector('a');
+      lien.href = `#/univers/${encodeURIComponent(u.id)}/manuscrit/${encodeURIComponent(a.tome.id)}/${encodeURIComponent(a.ligne.noeud.id)}`;
+      lien.textContent = [a.tome.titre || 'Sans titre', ...a.chemin].join(' › ');
+      const ligne = (classe, ...contenu) => {
+        const p = document.createElement('p');
+        p.className = classe;
+        p.append(...contenu);
+        li.querySelector('div').append(p);
+      };
+      if (a.extrait) ligne('extrait', surligne(a.extrait, a.mot));
+      if (a.notes) ligne('ou', a.extrait ? 'Aussi dans les notes' : 'Dans les notes');
+      return li;
+    }));
+    const plus = sec.querySelector('[data-action="toutes-apparitions"]');
+    plus.hidden = apparitions.length <= 10;
+    plus.textContent = `Voir les ${apparitions.length - 10} autres`;
+  });
+
   article.addEventListener('click', async e => {
-    if (e.target.closest('[data-action="toutes-citations"]')) {
-      article.querySelectorAll('.citee li[hidden]').forEach(li => { li.hidden = false; });
-      e.target.hidden = true;
+    const voir = e.target.closest('[data-action="toutes-citations"], [data-action="toutes-apparitions"]');
+    if (voir) {
+      voir.closest('section').querySelectorAll('li[hidden]').forEach(li => { li.hidden = false; });
+      voir.hidden = true;
     }
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (action === 'favori') {
