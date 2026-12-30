@@ -13,6 +13,8 @@ import { chercher, texteBrut, extrait } from '../js/modele/recherche.js';
 import { nouveauNoeud, lignesPlan, titreNoeud, motsPlan, ciblesPossibles, echanger, ecrivables, aOuvrir, renommerManuscrit, apparaitDans } from '../js/modele/plan.js';
 import { nouveauTome, tomesUnivers, motsTome, dupliquerTome, TRIS_TOMES } from '../js/modele/tomes.js';
 import { statistiques, compterMots } from '../js/modele/statistiques.js';
+import { places, occurrences, entreesTome, remplacerZone, remplacerTout } from '../js/modele/remplacer.js';
+import { chercherManuscrit } from '../js/modele/recherche.js';
 import { versMarkdown, universMarkdown, proprietes } from '../js/modele/export.js';
 import { assurerTypes, typesUnivers, supprimerType, nouveauType, copierType, ICONES } from '../js/modele/types.js';
 
@@ -542,6 +544,28 @@ test('« Apparaît dans » : chapitres et scènes qui citent une fiche (texte, n
   const r = await apparaitDans(s, 'u1', aldric, [aldric, mira]);
   egal(r.map(a => [a.chemin.join(' › '), a.mot ?? null, a.notes]), [['Chapitre 1 › Quai', 'le borgne', false], ['Chapitre 1 › Port', null, true]]);
   s.fermer();
+});
+
+test('rechercher et remplacer dans le tome : options, titres, notes, liens', async () => {
+  egal(places('Le roi a froid. ROI !', 'roi').length, 3);
+  egal(places('Le roi a froid. ROI !', 'roi', { mot: true }).length, 2);
+  egal(places('Le roi a froid. ROI !', 'roi', { mot: true, exact: true }).length, 1);
+  egal(places('Éléonore', 'eleonore').length, 1);
+  egal(remplacerZone('<p>Le <b>roi</b> et le roi.</p>', true, 'roi', 'prince', {}, 1), ['<p>Le <b>roi</b> et le prince.</p>', 1]);
+  egal(remplacerZone('<p>[[Aldric]] &amp; Aldric</p>', true, 'aldric', 'Aldéric'), ['<p>[[Aldéric]] &amp; Aldéric</p>', 2]);
+  const tome = nouveauTome('u1', { titre: 'T' });
+  const ch = { ...nouveauNoeud(tome, 'chapitre'), titre: 'La brume', ordre: 1 };
+  const sc = { ...nouveauNoeud(tome, 'scene', ch.id), titre: 'Quai', ordre: 2 };
+  const lignes = lignesPlan([ch, sc]);
+  const textes = new Map([[sc.id, { noeudId: sc.id, html: '<p>Une brume épaisse.</p>', notes: '<p>Brume ?</p>' }]]);
+  const entrees = entreesTome(lignes, textes);
+  const o = occurrences(entrees, 'brume');
+  egal(o.map(x => [x.entree.noeud.titre, x.zone, x.n, x.extrait[1]]), [['La brume', 'titre', 0, 'brume'], ['Quai', 'html', 0, 'brume'], ['Quai', 'notes', 0, 'Brume']]);
+  const [changes, total] = remplacerTout(entrees, 'brume', 'pluie');
+  egal([total, changes.length, ch.titre, textes.get(sc.id).html, textes.get(sc.id).notes, changes[1].avant.html],
+    [3, 2, 'La pluie', '<p>Une pluie épaisse.</p>', '<p>pluie ?</p>', '<p>Une brume épaisse.</p>']);
+  const r = chercherManuscrit(entrees.map(e => ({ ...e, tome })), 'PLUIE');
+  egal(r.map(x => [x.entree.noeud.titre, x.titre, x.zone, x.notes]), [['La pluie', true, null, false], ['Quai', false, 'texte', true]]);
 });
 
 let echecs = 0;

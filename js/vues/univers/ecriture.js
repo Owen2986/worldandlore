@@ -14,6 +14,7 @@ import { lireReglages } from '../../modele/reglages.js';
 import { etatNoeud, memeEtat, versionsNoeud, garderVersionNoeud } from '../../modele/versions.js';
 import { htmlMenu, brancherMenu } from '../../ui/menu.js';
 import { lienLecture } from './lecture.js';
+import { panneauRecherche } from './remplacer.js';
 
 export const lienEcriture = (u, tome, n) =>
   `#/univers/${encodeURIComponent(u.id)}/manuscrit/${encodeURIComponent(tome.id)}/${encodeURIComponent(n.id)}`;
@@ -87,7 +88,7 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
           <select class="etat ${noeud.etat}" aria-label="État">${Object.entries(ETATS).map(([k, libelle]) =>
             `<option value="${k}"${k === noeud.etat ? ' selected' : ''}>${libelle}</option>`).join('')}</select>
           <span class="etat-enregistrement" aria-live="polite"></span>
-          ${htmlMenu([['versions', 'horloge', 'Versions'], 'trait', ['corbeille', 'poubelle', 'Mettre à la corbeille', 'danger']])}
+          ${htmlMenu([['rechercher', 'loupe', 'Rechercher et remplacer'], ['versions', 'horloge', 'Versions'], 'trait', ['corbeille', 'poubelle', 'Mettre à la corbeille', 'danger']])}
         </div>
         <div class="zone-texte"></div>
         <div class="compteur" aria-live="off"></div>
@@ -236,7 +237,24 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
   const nomCourt = titreNoeud(ligne);
 
   // Menu « trois points » : versions, corbeille.
+  // Rechercher et remplacer dans tout le tome (menu trois points, ou Ctrl+F).
+  const recherche = await panneauRecherche(page, { stockage, tome, lignes, versionsMax, ici: {
+    noeud, texte, titre, notes: $('.secrets'), decorer,
+    zones: { html: zone, notes: $('.zone-secrets .texte-riche') },
+    apresChangement: () => { lienActuel.lastChild.textContent = titreNoeud(ligne); vide(); compter(); },
+    garde: () => { depart = etatNoeud(noeud, texte); },
+    lien: n => lienEcriture(u, tome, n),
+  } });
+  $('.tete-ecriture').after(recherche.panneau);
+  const ctrlF = e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); recherche.ouvrir(); }
+    else if (e.key === 'Escape' && !recherche.panneau.hidden && !e.defaultPrevented) { e.preventDefault(); recherche.fermer(); }
+  };
+  document.addEventListener('keydown', ctrlF);
+  addEventListener('hashchange', () => document.removeEventListener('keydown', ctrlF), { once: true });
+
   brancherMenu($('.tete-ecriture .ancre-menu'), async action => {
+    if (action === 'rechercher') recherche.ouvrir();
     if (action === 'versions') {
       const motsDe = e => compterMots(e.html);
       ouvrirVersions(page, {

@@ -77,3 +77,25 @@ export function chercher(fiches, types, q) {
   }
   return resultats.sort((a, b) => b.nom - a.nom || (a.fiche.nom || '').localeCompare(b.fiche.nom || '', 'fr'));
 }
+
+// Chapitres et scènes dont le titre, le texte ou les notes contiennent `q` (entrées : { tome, ligne, chemin, noeud, texte }).
+// Chaque résultat : { entree, titre (trouvé dans le titre ?), zone ('texte' | 'notes' | null), extrait, notes (aussi dans les notes ?) }.
+const pretsManuscrit = new WeakMap();
+export function chercherManuscrit(entrees, q) {
+  if (!q.trim()) return [];
+  const resultats = [];
+  for (const e of entrees) {
+    let r = pretsManuscrit.get(e);
+    if (!r) {
+      const texte = texteBrut(e.texte.html), notes = texteBrut(e.texte.notes);
+      pretsManuscrit.set(e, r = { texte, notes, texteP: plier(texte), notesP: plier(notes) });
+    }
+    const titre = trouver(e.noeud.titre ?? '', q).length > 0;
+    const dansTexte = trouver(r.texte, q, r.texteP).length > 0, dansNotes = trouver(r.notes, q, r.notesP).length > 0;
+    if (!titre && !dansTexte && !dansNotes) continue;
+    const zone = dansTexte ? 'texte' : dansNotes ? 'notes' : null;
+    resultats.push({ entree: e, titre, zone, notes: dansTexte && dansNotes,
+      extrait: zone && extrait(r[zone], q, 60, 120, r[`${zone}P`]) });
+  }
+  return resultats;
+}

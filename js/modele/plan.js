@@ -110,12 +110,19 @@ export async function renommerManuscrit(stockage, universId, ancien, nouveau) {
   return ops.length;
 }
 
+// Titres courts (« Chapitre N » pour un chapitre) de la ligne et de ce qui la contient, du plus haut au plus bas.
+export function chemin(ligne, lignes) {
+  const court = l => l.noeud.sorte === 'chapitre' ? `Chapitre ${l.numero}` : titreNoeud(l);
+  const r = [];
+  for (let p = ligne; p; p = lignes.find(l => l.noeud.id === p.noeud.parentId)) r.unshift(court(p));
+  return r;
+}
+
 // « Apparaît dans » : chapitres et scènes de l'univers qui citent la fiche `cible` par un lien [[ ]] (texte ou notes).
 // Dans l'ordre des tomes puis de lecture : [{ tome, ligne, chemin: [titres courts], mot, extrait, notes }].
 export async function apparaitDans(stockage, universId, cible, fiches) {
   const index = indexNoms(fiches);
   const vise = html => [...(html ?? '').matchAll(LIEN)].map(m => m[1].trim()).find(n => index.get(cle(n)) === cible);
-  const court = l => l.noeud.sorte === 'chapitre' ? `Chapitre ${l.numero}` : titreNoeud(l);
   const tomes = (await stockage.query('tomes', 'universId', universId)).filter(t => !t.corbeille).sort(TRIS_TOMES.ordre[1]);
   const resultats = [];
   for (const tome of tomes) {
@@ -124,9 +131,7 @@ export async function apparaitDans(stockage, universId, cible, fiches) {
       const t = await stockage.get('textes', ligne.noeud.id);
       const mot = vise(t?.html), notes = !!vise(t?.notes);
       if (!mot && !notes) continue;
-      const chemin = [];
-      for (let p = ligne; p; p = lignes.find(l => l.noeud.id === p.noeud.parentId)) chemin.unshift(court(p));
-      resultats.push({ tome, ligne, chemin, mot, notes,
+      resultats.push({ tome, ligne, chemin: chemin(ligne, lignes), mot, notes,
         extrait: mot ? extrait(texteBrut(t.html.replace(/<(h[23])\b[^>]*>.*?<\/\1>/gs, ' ')), mot, 40, 100) : null });
     }
   }
