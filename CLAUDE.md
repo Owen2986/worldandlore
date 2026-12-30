@@ -302,3 +302,4 @@ Une ligne par chose faite : date, appareil, quoi.
 - 2026-12-30, téléphone (claude.ai/code) : écart de mots en couleur dans les versions ; morceau 6 terminé ; develop fusionnée dans master (site public à jour jusqu'au morceau 6).
 - 2026-12-30, téléphone (claude.ai/code) : morceau 7 de l'étape 3 (« Apparaît dans »), choix enregistrés, captures montrées (versions A et B).
 - 2026-12-30, téléphone (claude.ai/code) : présentation B choisie ; morceau 7 (« Apparaît dans ») fait, 33 tests OK ; page téléphone mise à jour.
+- 2026-12-30, téléphone (claude.ai/code) : questions du morceau 8 (rechercher et remplacer dans le tome) posées.
