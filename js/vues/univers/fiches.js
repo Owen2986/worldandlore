@@ -547,11 +547,12 @@ export async function vueFiche(page, { id, ficheId }, { stockage }) {
       const li = document.createElement('li');
       li.className = 'resultat';
       li.hidden = i >= 10;
-      li.style.setProperty('--couleur-type', 'var(--texte-doux)');
-      li.innerHTML = `<span class="vignette-fiche">${iconeSvg('book-cover')}</span><div><a></a></div>`;
+      li.style.setProperty('--couleur-type', 'var(--couleur-univers)');
+      li.innerHTML = `<span class="vignette-fiche">${iconeSvg('book-cover')}</span><div><a></a> <small></small></div>`;
       const lien = li.querySelector('a');
       lien.href = `#/univers/${encodeURIComponent(u.id)}/manuscrit/${encodeURIComponent(a.tome.id)}/${encodeURIComponent(a.ligne.noeud.id)}`;
-      lien.textContent = [a.tome.titre || 'Sans titre', ...a.chemin].join(' › ');
+      lien.textContent = a.chemin.at(-1);
+      li.querySelector('small').textContent = `· ${[a.tome.titre || 'Sans titre', ...a.chemin.slice(0, -1)].join(' › ')}`;
       const ligne = (classe, ...contenu) => {
         const p = document.createElement('p');
         p.className = classe;

@@ -10,7 +10,7 @@ import { contenuCorbeille, mettreALaCorbeille, restaurer, supprimerDefinitivemen
 import { etatFiche, differences, versionsFiche, garderVersion, etatNoeud, versionsNoeud, garderVersionNoeud } from '../js/modele/versions.js';
 import { creerExempleSiBesoin } from '../js/modele/exemple.js';
 import { chercher, texteBrut, extrait } from '../js/modele/recherche.js';
-import { nouveauNoeud, lignesPlan, titreNoeud, motsPlan, ciblesPossibles, echanger, ecrivables, aOuvrir, renommerManuscrit } from '../js/modele/plan.js';
+import { nouveauNoeud, lignesPlan, titreNoeud, motsPlan, ciblesPossibles, echanger, ecrivables, aOuvrir, renommerManuscrit, apparaitDans } from '../js/modele/plan.js';
 import { nouveauTome, tomesUnivers, motsTome, dupliquerTome, TRIS_TOMES } from '../js/modele/tomes.js';
 import { statistiques, compterMots } from '../js/modele/statistiques.js';
 import { versMarkdown, universMarkdown, proprietes } from '../js/modele/export.js';
@@ -524,6 +524,23 @@ test('versions des chapitres et scènes : gardées, limitées, effacées avec l�
   egal([v[0].universId, v[0].etat.titre, (await versionsFiche(s, sc.id)).length], ['u1', 'Quai', 0]);
   await supprimerDefinitivement(s, 'noeud', sc);
   egal((await s.tous('versions')).length, 0);
+  s.fermer();
+});
+
+test('« Apparaît dans » : chapitres et scènes qui citent une fiche (texte, notes, surnoms)', async () => {
+  const s = await creerStockage(NOM);
+  const aldric = { id: 'f1', nom: 'Aldric', autresNoms: ['Le Borgne'] }, mira = { id: 'f2', nom: 'Mira' };
+  const tome = { ...nouveauTome('u1', { titre: 'T' }), ordre: 1 };
+  const ch = { ...nouveauNoeud(tome, 'chapitre'), titre: 'Un', ordre: 1 };
+  const sc1 = { ...nouveauNoeud(tome, 'scene', ch.id), titre: 'Quai', ordre: 1 };
+  const sc2 = { ...nouveauNoeud(tome, 'scene', ch.id), titre: 'Port', ordre: 2 };
+  const sc3 = { ...nouveauNoeud(tome, 'scene', ch.id), titre: 'Jetée', ordre: 3, corbeille: 1 };
+  await s.lot([['put', 'tomes', tome], ...[ch, sc1, sc2, sc3].map(n => ['put', 'noeudsManuscrit', n]),
+    ['put', 'textes', { noeudId: sc1.id, html: '<p>Arrive [[le borgne]].</p>', notes: '' }],
+    ['put', 'textes', { noeudId: sc2.id, html: '<p>[[Mira]] seule.</p>', notes: '<p>Penser à [[Aldric]].</p>' }],
+    ['put', 'textes', { noeudId: sc3.id, html: '<p>[[Aldric]]</p>' }]]);
+  const r = await apparaitDans(s, 'u1', aldric, [aldric, mira]);
+  egal(r.map(a => [a.chemin.join(' › '), a.mot ?? null, a.notes]), [['Chapitre 1 › Quai', 'le borgne', false], ['Chapitre 1 › Port', null, true]]);
   s.fermer();
 });
 
