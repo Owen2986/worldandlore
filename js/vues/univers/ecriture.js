@@ -243,10 +243,9 @@ export async function vueEcriture(page, { id, tomeId, noeudId }, { stockage }) {
         titre: nomCourt, actuel: etatNoeud(noeud, texte), versions: await versionsNoeud(stockage, noeud.id),
         info: (v, prec) => {
           const n = motsDe(v.etat);
-          const ecart = prec && n - motsDe(prec.etat);
-          return `${v.date ? '' : 'en cours · '}${nombre(n)} mot${n > 1 ? 's' : ''}${v.date
-            ? (prec ? ` (${ecart > 0 ? '+' : ecart < 0 ? '−' : '±'}${nombre(Math.abs(ecart))})` : ' (première version)') : ''}`;
+          return `${v.date ? '' : 'en cours · '}${nombre(n)} mot${n > 1 ? 's' : ''}${v.date && !prec ? ' (première version)' : ''}`;
         },
+        ecart: (v, prec) => prec ? motsDe(v.etat) - motsDe(prec.etat) : null,
         detail: e => `${nombre(motsDe(e))} mot${motsDe(e) > 1 ? 's' : ''}`,
         nom: e => e.titre || nomCourt, texte: e => e.html,
         vide: 'Aucune ancienne version pour l’instant : une version est gardée quand vous quittez la page après avoir écrit, et toutes les 10 minutes d’écriture.',

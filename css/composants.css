@@ -406,6 +406,8 @@ dialog.versions[open] { display: flex; flex-direction: column; }
 .liste-versions button { width: 100%; flex-direction: column; align-items: flex-start; min-height: 52px; border-color: transparent; background: none; line-height: 1.3; text-align: left; }
 .liste-versions button[aria-current="true"] { background: var(--fond); border-color: var(--bordure); }
 .liste-versions small { color: var(--texte-doux); font-size: .8125rem; }
+.liste-versions .plus { color: var(--plus); }
+.liste-versions .moins { color: var(--danger); }
 .apercu-version { padding: var(--espace-3) var(--espace-4); overflow-y: auto; }
 .apercu-version .vide:empty { display: none; }
 .nom-version { font-size: 1.125rem; margin: 0 0 var(--espace-2); }

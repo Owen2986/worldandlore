@@ -648,8 +648,9 @@ export function dateVersion(date) {
 // Fenêtre « Versions » (fiches, chapitres, scènes) : dates à gauche, aperçu à droite.
 // `info(v, precedente)` = petit texte sous chaque date, `detail(etat)` = complément de la ligne d'aperçu,
 // `nom(etat)` et `texte(etat)` = ce que montre l'aperçu ; `revenir(etat, date)` rétablit la version choisie.
-export function ouvrirVersions(page, { titre, actuel, versions, info, nom, texte, vide, detail = () => '' }, revenir) {
-  const entrees = [{ etat: actuel, date: null }, ...versions].map((v, i, tout) => ({ ...v, info: info(v, tout[i + 1]) }));
+// `ecart(v, precedente)` (facultatif) = mots gagnés ou perdus, affichés en vert ou en rouge après `info`.
+export function ouvrirVersions(page, { titre, actuel, versions, info, nom, texte, vide, detail = () => '', ecart = () => null }, revenir) {
+  const entrees = [{ etat: actuel, date: null }, ...versions].map((v, i, tout) => ({ ...v, info: info(v, tout[i + 1]), ecart: ecart(v, tout[i + 1]) }));
   const dialogue = document.createElement('dialog');
   dialogue.className = 'carte versions';
   dialogue.innerHTML = `<header><h2></h2><button type="button" data-action="fermer">Fermer</button></header>
@@ -664,7 +665,14 @@ export function ouvrirVersions(page, { titre, actuel, versions, info, nom, texte
     const li = document.createElement('li');
     li.innerHTML = `<button type="button" data-i="${i}"><span></span><small></small></button>`;
     li.querySelector('span').textContent = v.date ? dateVersion(v.date) : 'Version actuelle';
-    li.querySelector('small').textContent = v.info;
+    const small = li.querySelector('small');
+    small.textContent = v.info;
+    if (v.ecart != null) {
+      const e = document.createElement('span');
+      e.className = v.ecart > 0 ? 'plus' : v.ecart < 0 ? 'moins' : '';
+      e.textContent = `${v.ecart > 0 ? '+' : v.ecart < 0 ? '−' : '±'}${Math.abs(v.ecart).toLocaleString('fr')}`;
+      small.append(' (', e, ')');
+    }
     ul.append(li);
   });
   dialogue.querySelector('footer').hidden = !versions.length;

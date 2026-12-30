@@ -10,5 +10,5 @@
   --largeur-max: 72rem;
   --cible-tactile: 44px;
 }
-:root { --danger: #b42318; }
-[data-mode="sombre"] { --danger: #f97066; }
+:root { --danger: #b42318; --plus: #2e7d3a; }
+[data-mode="sombre"] { --danger: #f97066; --plus: #6fcf7f; }
